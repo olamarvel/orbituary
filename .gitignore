@@ -1,0 +1,53 @@
+# Ignoring common OS files
+.DS_Store
+Thumbs.db
+.localized
+.vscode/
+
+# Ignoring common build/output directories
+build/
+dist/
+bin/
+obj/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+*.out
+
+# Ignoring logs and temporary files
+logs/
+*.log
+*.tmp
+*.swp
+*.bak
+*.orig
+
+# Ignoring package manager directories
+node_modules/
+vendor/
+target/ # Rust/Java
+
+# Ignoring environment variables and secrets
+.env
+.env.*
+*.env
+*.pem
+*.key
+
+# Ignoring IDE and editor specific files
+.idea/
+.project
+.classpath
+.settings/
+*.iml
+.idx
+
+
+
+server/src/seed.ts\
+test.md
+
+# User-specific files
+.user.ini
