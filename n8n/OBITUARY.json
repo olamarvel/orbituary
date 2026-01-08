@@ -1,0 +1,919 @@
+{
+  "name": "OBITUARY",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 23
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1600,
+        640
+      ],
+      "id": "32c9a415-f29b-43b7-b867-87416ffbc3e6",
+      "name": "Daily Heartbeat"
+    },
+    {
+      "parameters": {
+        "collection": "users",
+        "options": {
+          "limit": null
+        },
+        "query": "{\"status\": { \"$ne\": \"released\" }}"
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        -1152,
+        640
+      ],
+      "id": "133eaa1e-8ea5-4c79-8f2b-8bce84e206e6",
+      "name": "Fetch Active Users",
+      "credentials": {
+        "mongoDb": {
+          "id": "LXWds6Np77NP2eDx",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "=active",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "3a0a9da5-7734-4f35-b66b-9e97ce4bce54"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "a5b056fd-cbe2-4250-9546-4b89742422f0",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "grace_period",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -704,
+        -144
+      ],
+      "id": "861545af-afb3-4e85-b402-7fc9afdcaf19",
+      "name": "Check User Status"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.github.com/users/{{ $json.triggers.githubUsername }}/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "n8n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -480,
+        -208
+      ],
+      "id": "739f583b-1737-42db-84ec-4bc55ed1bdc4",
+      "name": "Get GitHub Activity"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "87c32bca-55dc-4aca-b2bb-b1d362fb9fbf",
+              "leftValue": "={{ $json.isOlderThanThreshold }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -32,
+        -208
+      ],
+      "id": "060c74a7-52fa-481a-bf17-1766da9b8db5",
+      "name": "Is Inactive?"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "users",
+        "updateKey": "notificationEmail",
+        "fields": "lastSeen",
+        "options": {
+          "dateFields": "lastSeen"
+        }
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        416,
+        -240
+      ],
+      "id": "d61eb038-8c92-4dbd-b9c0-37485438d4fd",
+      "name": "Reset LastSeen",
+      "alwaysOutputData": false,
+      "credentials": {
+        "mongoDb": {
+          "id": "LXWds6Np77NP2eDx",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6995e1c1-e7d0-45ef-a888-aa88eb71fa2d",
+              "name": "=lastSeen",
+              "value": "={{ new Date().toDateTime()}}",
+              "type": "string"
+            },
+            {
+              "id": "fcf3ee8f-a92f-4bc5-9029-458b0356ce81",
+              "name": "notificationEmail",
+              "value": "={{ $('Fetch Active Users').first().json.notificationEmail }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": "={{ false }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        192,
+        -304
+      ],
+      "id": "d159680f-e359-41a1-825f-2244e383e23d",
+      "name": "Prep: Active"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "users",
+        "updateKey": "=notificationEmail",
+        "fields": "gracePeriodStartedAt,status",
+        "options": {
+          "dateFields": "gracePeriodStartedAt"
+        }
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        416,
+        -48
+      ],
+      "id": "ceeade89-c5e0-42bf-b022-69e5ecd8dc95",
+      "name": "Set Grace Period",
+      "alwaysOutputData": false,
+      "credentials": {
+        "mongoDb": {
+          "id": "LXWds6Np77NP2eDx",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6995e1c1-e7d0-45ef-a888-aa88eb71fa2d",
+              "name": "gracePeriodStartedAt",
+              "value": "={{ new Date().toDateTime()}}",
+              "type": "string"
+            },
+            {
+              "id": "14ad1f4d-5043-4f63-b6da-f43935e62e4d",
+              "name": "notificationEmail",
+              "value": "={{ $('Fetch Active Users').first().json.notificationEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "fedd3134-8411-4e5c-b110-948994022444",
+              "name": "status",
+              "value": "=grace_period",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        192,
+        -112
+      ],
+      "id": "908353e8-bad2-4725-ad12-e03b6c52bdb4",
+      "name": "Prep: Warning"
+    },
+    {
+      "parameters": {
+        "fromEmail": "Legacy Pulse <noreply@legacypulse.com>",
+        "toEmail": "={{ $json.notificationEmail }}",
+        "subject": "⚠️ Urgent: Security Check - Inactivity Detected",
+        "html": "<p>Hello,</p><p>We have noticed you haven't been active lately based on your monitored signals.</p><p>If you are okay, please <strong><a href=\"{{ $env.API_URL }}/api/pulse/confirm/{{ $json._id }}\">click here to confirm you are active</a></strong>.</p><p>If you do not respond within 15 days, your Legacy Protocol will be activated and your messages will be released.</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        640,
+        -48
+      ],
+      "id": "651863cc-0692-48ab-8a54-315146ce39b1",
+      "name": "Warning Email 1",
+      "webhookId": "1a0ea82c-8154-4c71-9c63-a78bb2659569",
+      "credentials": {
+        "smtp": {
+          "id": "bscaroAo9pCXLzWt",
+          "name": "SMTP account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Robust GitHub Activity Checker\nconst allItems = $input.all().map(item => item.json);\n\n// Get settings\nconst userSettings = $('Fetch Active Users').first().json.settings;\nconst thresholdDays = userSettings.inactivityThresholdDays || 30;\n\n// 1. Find the most recent event date from the entire list\nlet lastEventDate = null;\n\nif (allItems.length > 0) {\n    // Sort to ensure we get the absolute latest event\n    const sortedEvents = allItems.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());\n    lastEventDate = new Date(sortedEvents[0].created_at);\n}\n\n// 2. Calculate Difference\nconst now = new Date();\nlet isActive = false;\nlet diffDays = 9999; // Default to \"very old\" if no events found\n\nif (lastEventDate) {\n    const diffTime = Math.abs(now - lastEventDate);\n    diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));\n    isActive = diffDays <= thresholdDays;\n}\n\n// Return data for the IF node\nreturn [\n  {\n    json: {\n      isOlderThanThreshold: !isActive,\n      diffDays: diffDays,\n      lastEventDate: lastEventDate,\n      threshold: thresholdDays\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        -208
+      ],
+      "id": "87d10379-c812-46ca-bdd0-2bfb322ecf9f",
+      "name": "Robust GitHub Logic"
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalized = $input.first().json.gracePeriodStartedAt.replace(\n  /^(\\d{4})-(\\d{1,2})-(\\d{1,2})/,\n  (_, y, m, d) => `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`\n);\nconst graceStart = new Date(normalized);\nconst today = new Date();\nconst diffTime = Math.abs(today.getTime() - graceStart.getTime());\nconst daysPassed = Math.ceil(diffTime / (1000 * 60 * 60 * 24));\n\nreturn {\n    json: {\n        daysPassed: daysPassed,\n        daysLeft: 15 - daysPassed,\n        isFinal: daysPassed >= 15\n    }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        352
+      ],
+      "id": "dee313f4-4810-4fbb-9bbc-6882fb3b4d4e",
+      "name": "Check Grace Days"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5c9580c9-ca5d-42a9-a7b8-a6dc510a53ab",
+              "leftValue": "={{ $json.isFinal }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -256,
+        352
+      ],
+      "id": "51aade2d-cda0-4880-bbea-2f899d9efc31",
+      "name": "Is Final Day?"
+    },
+    {
+      "parameters": {
+        "fromEmail": "=Legacy Pulse <noreply@legacypulse.com>",
+        "toEmail": "={{ $('Fetch Active Users').first().json.notificationEmail }}",
+        "subject": "=FINAL COUNTDOWN: {{ $('Check Grace Days').item.json.daysLeft }} Days Remaining",
+        "html": "=<h2 style=\"color:red;\">CRITICAL ALERT</h2><p>Your Dead Man's Switch will activate in <strong>{{ $('Check Grace Days').item.json.daysLeft }} days</strong>.</p><p>If you do not cancel this, your encrypted messages will be decrypted and sent to your contacts.</p><p><a href=\"{{ $env.API_URL }}/api/pulse/confirm/{{ $('Loop Over Items').item.json._id }}\" style=\"padding:10px 20px; background-color:red; color:white; text-decoration:none;\">I AM ALIVE - CANCEL PROTOCOL</a></p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        192,
+        448
+      ],
+      "id": "710caf0d-8c1b-4e53-81c5-2ba5fddda459",
+      "name": "Countdown Email",
+      "webhookId": "6582f061-d509-4a53-b36a-f75dd068227e",
+      "credentials": {
+        "smtp": {
+          "id": "bscaroAo9pCXLzWt",
+          "name": "SMTP account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "23d3dc6c-7b29-4848-87a3-ccbba6030143",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -32,
+        448
+      ],
+      "id": "df4c790d-fce7-4071-8144-1203db95ec39",
+      "name": "Prep: Countdown"
+    },
+    {
+      "parameters": {
+        "collection": "vaults",
+        "options": {},
+        "query": "={\n  \"$expr\": {\n    \"$eq\": [\n      \"$userId\",\n      { \"$toObjectId\": \"{{ $('Fetch Active Users').item.json._id }}\" }\n    ]\n  }\n}"
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        192,
+        256
+      ],
+      "id": "2eb953c4-4720-49be-be7a-1c358d9eeec3",
+      "name": "Fetch Vault Items",
+      "credentials": {
+        "mongoDb": {
+          "id": "LXWds6Np77NP2eDx",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "=Legacy Pulse <noreply@legacypulse.com>",
+        "toEmail": "={{ $('Fetch Active Users').first().json.notificationEmail }}",
+        "subject": "=PROTOCOL ACTIVATED: Releasing Messages",
+        "html": "=<p>The grace period has ended. The system is now decrypting and releasing your messages.</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        -32,
+        256
+      ],
+      "id": "f4ef9b09-c2f5-4931-900d-78ed98804cb8",
+      "name": "Final Release Email",
+      "webhookId": "6582f061-d509-4a53-b36a-f75dd068227e",
+      "credentials": {
+        "smtp": {
+          "id": "bscaroAo9pCXLzWt",
+          "name": "SMTP account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config Variables').item.json.URL }}/api/vault/decrypt",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "vaultId",
+              "value": "={{ $json._id }}"
+            },
+            {
+              "name": "vaultKey",
+              "value": "={{ $('Config Variables').item.json.VAULTKEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        640,
+        352
+      ],
+      "id": "dbfaf9b6-1f92-473b-9a5a-a384c2273caf",
+      "name": "Decrypt Message"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "19cf0d33-372c-4e45-a5df-a17c716b6a94",
+              "name": "URL",
+              "value": "http://localhost:5000",
+              "type": "string"
+            },
+            {
+              "id": "4e1a228d-76d9-491b-ae89-c405a9f8f3e3",
+              "name": "VAULTKEY",
+              "value": "olatunde",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1376,
+        640
+      ],
+      "id": "c2330e1e-23ab-4d3f-813f-04c4973f1da6",
+      "name": "Config Variables"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Fetch Active Users').item.json.notificationEmail }}",
+        "toEmail": "={{ $('Loop Vault Items').item.json.recipientEmail }}",
+        "subject": "Important Message from {{ $('Fetch Active Users').item.json.notificationEmail }}",
+        "html": "={{ $json.decryptedContent }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        864,
+        448
+      ],
+      "id": "5197b2f4-e76b-45ce-917d-6d2e71981ba4",
+      "name": "Send Obituary",
+      "webhookId": "73089385-7782-47f7-8aee-1a4ca44a4b5e",
+      "credentials": {
+        "smtp": {
+          "id": "bscaroAo9pCXLzWt",
+          "name": "SMTP account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        416,
+        256
+      ],
+      "id": "3ba095c0-6513-4082-a088-889106af3d93",
+      "name": "Loop Vault Items"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "collection": "users",
+        "updateKey": "notificationEmail",
+        "fields": "status",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        864,
+        256
+      ],
+      "id": "5f3b11b7-902d-475f-9bdd-bb6afbfe7be6",
+      "name": "Mark Released",
+      "credentials": {
+        "mongoDb": {
+          "id": "LXWds6Np77NP2eDx",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cf2dd1e7-2b66-4212-8395-936b30b00f07",
+              "name": "notificationEmail",
+              "value": "={{ $('Fetch Active Users').item.json.notificationEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "1c000802-5fee-417f-b93e-4fd52d494b5e",
+              "name": "status",
+              "value": "=released",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        640,
+        160
+      ],
+      "id": "9932cf8e-23af-4a11-82e4-b0362d661210",
+      "name": "Set Released Status"
+    },
+    {
+      "parameters": {
+        "options": {
+          "reset": false
+        }
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -928,
+        640
+      ],
+      "id": "c1954f8c-5df7-4feb-b481-c8ac8122129e",
+      "name": "Loop Over Items"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily Heartbeat": {
+      "main": [
+        [
+          {
+            "node": "Config Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Active Users": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check User Status": {
+      "main": [
+        [
+          {
+            "node": "Get GitHub Activity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Grace Days",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get GitHub Activity": {
+      "main": [
+        [
+          {
+            "node": "Robust GitHub Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Inactive?": {
+      "main": [
+        [
+          {
+            "node": "Prep: Warning",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prep: Active",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep: Active": {
+      "main": [
+        [
+          {
+            "node": "Reset LastSeen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep: Warning": {
+      "main": [
+        [
+          {
+            "node": "Set Grace Period",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Grace Period": {
+      "main": [
+        [
+          {
+            "node": "Warning Email 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Robust GitHub Logic": {
+      "main": [
+        [
+          {
+            "node": "Is Inactive?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Grace Days": {
+      "main": [
+        [
+          {
+            "node": "Is Final Day?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Final Day?": {
+      "main": [
+        [
+          {
+            "node": "Final Release Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prep: Countdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep: Countdown": {
+      "main": [
+        [
+          {
+            "node": "Countdown Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Release Email": {
+      "main": [
+        [
+          {
+            "node": "Fetch Vault Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Vault Items": {
+      "main": [
+        [
+          {
+            "node": "Loop Vault Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config Variables": {
+      "main": [
+        [
+          {
+            "node": "Fetch Active Users",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decrypt Message": {
+      "main": [
+        [
+          {
+            "node": "Send Obituary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Vault Items": {
+      "main": [
+        [
+          {
+            "node": "Set Released Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Decrypt Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Obituary": {
+      "main": [
+        [
+          {
+            "node": "Loop Vault Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Released Status": {
+      "main": [
+        [
+          {
+            "node": "Mark Released",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Check User Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warning Email 1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reset LastSeen": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Released": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "4be78ec0-622f-42c8-8892-95dbfe254804",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "20bc27839ff783b0d50f2cc123a72a3a7fd82ccc00727e7f0d863f23861012c5"
+  },
+  "id": "50DE40lyXGZWS6wf",
+  "tags": []
+}
